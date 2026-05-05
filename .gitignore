@@ -1,0 +1,24 @@
+# Claude Code local settings and notes
+.claude/
+CLAUDE.md
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+*.swp
+*.swo
+*~
+
+# Build artifacts
+*.zip
+
+# Auth — never commit a real Codex auth.json
+auth.json
+*.auth.json
+.codex/
+
+# Python byproducts (icons/gen-icons.py)
+__pycache__/
+*.pyc

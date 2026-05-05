@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Codex Usage Monitor</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container" role="main">
+    <header role="banner">
+      <div class="logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2L21 7V17L12 22L3 17V7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M8 10L12 7L16 10V14L12 17L8 14V10Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity="0.7"/>
+        </svg>
+      </div>
+      <h1>Codex Usage</h1>
+      <span id="plan-badge" class="plan-badge" role="status" aria-label="Current plan"></span>
+      <button id="refresh-btn" class="refresh-btn" title="Refresh usage data" aria-label="Refresh usage data">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M23 4v6h-6M1 20v-6h6"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+      </button>
+    </header>
+
+    <div id="loading" class="loading" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>Loading usage data...</span>
+    </div>
+
+    <div id="onboarding" class="onboarding hidden" role="region" aria-labelledby="onboarding-title">
+      <h2 id="onboarding-title" class="onboarding-title">Connect Codex</h2>
+      <p class="onboarding-help">
+        Paste the contents of <code>~/.codex/auth.json</code> below. This is the
+        same OAuth token the Codex CLI uses to read your usage. It stays on
+        this device — nothing is sent anywhere except chatgpt.com.
+      </p>
+      <textarea
+        id="auth-input"
+        class="auth-input"
+        rows="6"
+        placeholder='{"OPENAI_API_KEY": null, "tokens": {"access_token": "eyJ...", "account_id": "...", ...}}'
+        spellcheck="false"
+        autocomplete="off"
+      ></textarea>
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
+      <button id="auth-save-btn" class="auth-save-btn">Save token</button>
+      <p class="onboarding-help-small">
+        Find auth.json with: <code>cat ~/.codex/auth.json</code>
+      </p>
+    </div>
+
+    <div id="error" class="error hidden" role="alert" aria-live="assertive">
+      <div class="error-icon" aria-hidden="true">!</div>
+      <div class="error-message"></div>
+      <button id="error-reauth-btn" class="login-link">Re-paste auth.json</button>
+    </div>
+
+    <div id="content" class="content hidden">
+      <div id="inline-error" class="inline-error hidden" role="alert" aria-live="assertive"></div>
+
+      <div id="today-wrapper" class="section-wrapper top-section hidden">
+        <button class="section-toggle" data-section="today" aria-expanded="true">
+          <span>Today</span>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div id="today" class="info-section">
+          <div class="today-header"></div>
+          <div class="today-workday"></div>
+          <div class="today-weekly"></div>
+        </div>
+      </div>
+
+      <div id="limits-wrapper" class="section-wrapper has-pills hidden">
+        <button class="section-toggle section-collapsed" data-section="limits" aria-expanded="false">
+          <span class="section-toggle-header">
+            <span class="section-toggle-title">Limits</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+          <span id="limits-pills" class="limits-pills" aria-hidden="true"></span>
+        </button>
+        <div id="limits" class="info-section collapsed">
+          <div id="limits-bars" class="limits-bars" role="list" aria-label="Usage metrics"></div>
+        </div>
+      </div>
+
+      <div id="week-overview-wrapper" class="section-wrapper hidden">
+        <button class="section-toggle" data-section="week-overview" aria-expanded="true">
+          <span>Week Overview</span>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div id="week-overview" class="info-section">
+          <div class="week-today-caption"></div>
+          <div class="week-chart"></div>
+          <div class="week-stats"></div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span id="last-updated" class="last-updated" role="status" aria-live="polite"></span>
+        <button id="settings-btn" class="settings-btn" title="Open settings" aria-label="Open settings" aria-expanded="false" aria-controls="settings-panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="settings-panel" class="settings-panel hidden" role="region" aria-labelledby="settings-title">
+        <div id="settings-title" class="settings-title">Account</div>
+        <div id="account-info" class="account-info"></div>
+
+        <div class="settings-subheading">Badge</div>
+        <div class="settings-row">
+          <label for="badge-metric">Show metric</label>
+          <select id="badge-metric" class="settings-select" aria-describedby="metric-help">
+            <option value="none">None</option>
+            <option value="five_hour">5 Hour Limit</option>
+            <option value="seven_day">Weekly Limit</option>
+            <option value="code_review">Code Review</option>
+            <option value="extra_usage">Credits</option>
+          </select>
+        </div>
+
+        <div class="settings-subheading">Workday</div>
+        <div class="settings-row">
+          <label for="work-start">Start</label>
+          <input id="work-start" type="time" class="settings-input" />
+        </div>
+        <div class="settings-row">
+          <label for="work-end">End</label>
+          <input id="work-end" type="time" class="settings-input" />
+        </div>
+        <div class="settings-row">
+          <label for="work-timezone">Timezone</label>
+          <select id="work-timezone" class="settings-select" aria-label="Select timezone"></select>
+        </div>
+
+        <div class="settings-subheading">Auth</div>
+        <button id="clear-auth-btn" class="settings-danger-btn">Clear stored token</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
